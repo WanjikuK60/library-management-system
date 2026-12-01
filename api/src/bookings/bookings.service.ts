@@ -6,6 +6,13 @@ import { CreateSpaceBookingDto } from './dto/create-space-booking.dto';
 export class BookingsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  findAll() {
+    return this.prisma.spaceBooking.findMany({
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+    });
+  }
+
   async create(userId: string, data: CreateSpaceBookingDto) {
     if (data.endTime <= data.startTime) {
       throw new BadRequestException('endTime must be later than startTime');
@@ -52,6 +59,7 @@ export class BookingsService {
           date: true,
           startTime: true,
           endTime: true,
+          status: true,
           createdAt: true,
         },
       });

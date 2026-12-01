@@ -12,11 +12,17 @@ enum Role {
   LIBRARIAN
 }
 
-enum BorrowRequestStatus {
+enum BorrowStatus {
   PENDING
   APPROVED
   REJECTED
   RETURNED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
 }
 
 model User {
@@ -66,7 +72,7 @@ model BorrowRequest {
   id          String              @id @default(cuid())
   userId      String
   bookId      String
-  status      BorrowRequestStatus @default(PENDING)
+  status      BorrowStatus        @default(PENDING)
   requestedAt DateTime            @default(now())
   processedAt DateTime?
   dueDate     DateTime?           @db.Date
@@ -112,6 +118,7 @@ model SpaceBooking {
   date      DateTime @db.Date
   startTime String
   endTime   String
+  status    BookingStatus @default(CONFIRMED)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 

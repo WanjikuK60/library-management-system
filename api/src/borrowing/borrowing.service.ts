@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { BorrowRequestStatus } from '@prisma/client';
+import { BorrowStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBorrowRequestDto } from './dto/create-borrow-request.dto';
 import { calculateFine } from './fine-calculator';
@@ -60,7 +60,7 @@ export class BorrowingService {
         where: {
           userId,
           bookId: data.bookId,
-          status: { in: [BorrowRequestStatus.PENDING, BorrowRequestStatus.APPROVED] },
+          status: { in: [BorrowStatus.PENDING, BorrowStatus.APPROVED] },
         },
         select: { id: true },
       });
@@ -90,12 +90,12 @@ export class BorrowingService {
       `;
 
       const currentRequest = await transaction.borrowRequest.findUnique({ where: { id } });
-      if (!currentRequest || currentRequest.status !== BorrowRequestStatus.PENDING) {
+      if (!currentRequest || currentRequest.status !== BorrowStatus.PENDING) {
         throw new ConflictException('Only pending borrow requests can be approved.');
       }
 
       const activeBorrows = await transaction.borrowRequest.count({
-        where: { bookId: request.bookId, status: BorrowRequestStatus.APPROVED },
+        where: { bookId: request.bookId, status: BorrowStatus.APPROVED },
       });
       if (activeBorrows >= request.book.totalCopies) {
         throw new ConflictException('No copies of this book are currently available.');
@@ -103,9 +103,9 @@ export class BorrowingService {
 
       const today = new Date();
       const updated = await transaction.borrowRequest.updateMany({
-        where: { id, status: BorrowRequestStatus.PENDING },
+        where: { id, status: BorrowStatus.PENDING },
         data: {
-          status: BorrowRequestStatus.APPROVED,
+          status: BorrowStatus.APPROVED,
           processedAt: today,
           dueDate: addUtcDays(today, LOAN_PERIOD_DAYS),
         },
@@ -126,8 +126,8 @@ export class BorrowingService {
       throw new NotFoundException(`Borrow request ${id} not found.`);
     }
     const updated = await this.prisma.borrowRequest.updateMany({
-      where: { id, status: BorrowRequestStatus.PENDING },
-      data: { status: BorrowRequestStatus.REJECTED, processedAt: new Date() },
+      where: { id, status: BorrowStatus.PENDING },
+      data: { status: BorrowStatus.REJECTED, processedAt: new Date() },
     });
     if (updated.count !== 1) {
       throw new ConflictException('Only pending borrow requests can be rejected.');
@@ -144,15 +144,15 @@ export class BorrowingService {
       if (!request) {
         throw new NotFoundException(`Borrow request ${id} not found.`);
       }
-      if (request.status !== BorrowRequestStatus.APPROVED || !request.dueDate) {
+      if (request.status !== BorrowStatus.APPROVED || !request.dueDate) {
         throw new ConflictException('Only approved borrow requests can be returned.');
       }
 
       const returnedAt = new Date();
       const fineAmount = calculateFine(request.dueDate, returnedAt);
       const updated = await transaction.borrowRequest.updateMany({
-        where: { id, status: BorrowRequestStatus.APPROVED },
-        data: { status: BorrowRequestStatus.RETURNED, returnedAt, fineAmount },
+        where: { id, status: BorrowStatus.APPROVED },
+        data: { status: BorrowStatus.RETURNED, returnedAt, fineAmount },
       });
       if (updated.count !== 1) {
         throw new ConflictException('Only approved borrow requests can be returned.');
@@ -162,5 +162,18 @@ export class BorrowingService {
         include: { book: true },
       });
     });
+  }
+
+  updateStatus(id: string, status: BorrowStatus) {
+    switch (status) {
+      case BorrowStatus.APPROVED:
+        return this.approve(id);
+      case BorrowStatus.REJECTED:
+        return this.reject(id);
+      case BorrowStatus.RETURNED:
+        return this.returnBook(id);
+      case BorrowStatus.PENDING:
+        throw new BadRequestException('Borrow request status cannot be reset to pending.');
+    }
   }
 }

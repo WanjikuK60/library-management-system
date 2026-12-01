@@ -13,6 +13,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { CreateBorrowRequestDto } from './dto/create-borrow-request.dto';
+import { UpdateBorrowRequestStatusDto } from './dto/update-borrow-request-status.dto';
 import { BorrowingService } from './borrowing.service';
 
 interface AuthenticatedRequest extends Request {
@@ -38,6 +39,12 @@ export class BorrowingController {
   @Roles('LIBRARIAN')
   findAll() {
     return this.borrowingService.findAll();
+  }
+
+  @Patch(':id')
+  @Roles('LIBRARIAN')
+  updateStatus(@Param('id') id: string, @Body() data: UpdateBorrowRequestStatusDto) {
+    return this.borrowingService.updateStatus(id, data.status);
   }
 
   @Patch(':id/approve')
